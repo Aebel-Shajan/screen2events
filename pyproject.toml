@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "screen2events"
+version = "0.1.0"
+description = "Turn MP4 screen recordings into an ordered, timestamped JSON log of user actions"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "anthropic>=2.16",
+    "opencv-python-headless>=4.8",
+    "numpy>=1.24",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+screen2events = "screen2events.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
