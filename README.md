@@ -10,6 +10,15 @@ export ANTHROPIC_API_KEY=sk-ant-...    # or run `ant auth login` once
 screen2events recording.mp4 -o events.json
 ```
 
+To use Amazon Bedrock instead of the Claude API, install the extra and give an AWS region. Credentials come from the usual AWS chain (`aws configure`, `AWS_PROFILE`, SSO) or from `AWS_BEARER_TOKEN_BEDROCK`:
+
+```bash
+pip install -e '.[bedrock]'
+screen2events recording.mp4 -o events.json --bedrock-region us-east-1   # or set SCREEN2EVENTS_BEDROCK_REGION
+```
+
+Bedrock has no server-side fallback model, so if the model declines a window, that window is skipped.
+
 Check what a run would cost before spending anything:
 
 ```bash

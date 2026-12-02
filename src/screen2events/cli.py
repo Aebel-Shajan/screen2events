@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -26,6 +27,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--overlap", type=int, default=3, help="Frames shared between calls (default: 3)")
     p.add_argument("--threshold", type=float, default=0.05,
                    help="Percent of pixels that must change to keep a frame (default: 0.05)")
+    p.add_argument("--bedrock-region", metavar="REGION", default=os.environ.get("SCREEN2EVENTS_BEDROCK_REGION"),
+                   help="Call Claude through Amazon Bedrock in this AWS region, e.g. us-east-1 "
+                        "(default: $SCREEN2EVENTS_BEDROCK_REGION; unset means the Claude API)")
     p.add_argument("--dry-run", action="store_true",
                    help="Only sample frames and report how many model calls a real run would make")
     p.add_argument("--save-frames", metavar="DIR", help="Also save the sampled frames as JPEGs here")
@@ -52,7 +56,8 @@ def main(argv: list[str] | None = None) -> int:
 
     from .describe import ClaudeDescriber
 
-    result = run(args.video, describer=ClaudeDescriber(model=args.model, effort=args.effort),
+    result = run(args.video, describer=ClaudeDescriber(model=args.model, effort=args.effort,
+                                                       bedrock_region=args.bedrock_region),
                  fps=args.fps, window_size=args.window, overlap=args.overlap,
                  change_threshold=args.threshold)
     text = json.dumps(result, indent=2, ensure_ascii=False)

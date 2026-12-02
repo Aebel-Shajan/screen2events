@@ -110,18 +110,26 @@ def build_content(frames: list[Frame], info: VideoInfo, report_from: float, repo
 class ClaudeDescriber:
     """Calls the Claude API once per window of frames and returns structured events."""
 
-    def __init__(self, model: str = DEFAULT_MODEL, effort: str = "medium", client: Any = None):
+    def __init__(self, model: str = DEFAULT_MODEL, effort: str = "medium", client: Any = None,
+                 bedrock_region: str | None = None):
+        self.bedrock = bedrock_region is not None
         if client is None:
             import anthropic
 
-            client = anthropic.Anthropic(max_retries=4)
+            if self.bedrock:
+                # Claude in Amazon Bedrock (bedrock-mantle): AWS credentials or AWS_BEARER_TOKEN_BEDROCK.
+                client = anthropic.AnthropicBedrockMantle(aws_region=bedrock_region, max_retries=4)
+            else:
+                client = anthropic.Anthropic(max_retries=4)
+        if self.bedrock and not model.startswith("anthropic."):
+            model = f"anthropic.{model}"  # Bedrock model IDs carry a provider prefix
         self.client = client
         self.model = model
         self.effort = effort
 
     def describe(self, frames: list[Frame], info: VideoInfo, report_from: float, report_to: float,
                  recent_events: list[dict[str, Any]]) -> WindowResult:
-        response = self.client.beta.messages.create(
+        params: dict[str, Any] = dict(
             model=self.model,
             max_tokens=16000,
             system=SYSTEM_PROMPT,
@@ -129,10 +137,14 @@ class ClaudeDescriber:
                        "content": build_content(frames, info, report_from, report_to, recent_events)}],
             output_config={"effort": self.effort,
                            "format": {"type": "json_schema", "schema": EVENT_SCHEMA}},
-            # If the model declines a window, let the API retry it on its default fallback model.
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
         )
+        if self.bedrock:
+            # Bedrock has no server-side fallback, so a declined window is just skipped.
+            response = self.client.messages.create(**params)
+        else:
+            # If the model declines a window, let the API retry it on its default fallback model.
+            response = self.client.beta.messages.create(
+                **params, betas=["server-side-fallback-2026-07-01"], fallbacks="default")
         if response.stop_reason == "refusal":
             log.warning("model declined window %.2f-%.2fs; skipping it", report_from, report_to)
             return WindowResult(device="unknown")
